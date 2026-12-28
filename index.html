@@ -17,7 +17,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
-<link rel="stylesheet" href="css/style.css?v=3">
+<link rel="stylesheet" href="css/style.css?v=4">
 </head>
 <body>
 <svg width="0" height="0" class="weg" aria-hidden="true">
@@ -41,7 +41,7 @@
 <!-- Startseite -->
 <div id="start" class="seite" hidden>
   <header class="top wrap">
-    <button class="rund tonknopf" data-ton></button>
+    <div class="oben"><button class="knopf schulknopf nurnormal" id="k-schule"><svg><use href="#i-stift"/></svg>Grundschule</button><button class="knopf schulknopf nurgs" id="k-normal"><svg><use href="#i-haus"/></svg>Alle Wörter</button><button class="rund tonknopf" data-ton></button></div>
     <h1>Mitten<span>drin</span></h1>
     <p class="gsschild nurgs">Grundschule</p>
     <p class="hello">Finde das geheime Wort zwischen zwei anderen.</p>
@@ -52,8 +52,6 @@
       <button class="tile level" id="k-level"><span class="ico"><svg><use href="#i-level"/></svg></span><span class="txt"><b>Level</b><span id="k-level-info"></span></span></button>
       <button class="tile endlos" id="k-endlos"><span class="ico"><svg><use href="#i-endlos"/></svg></span><span class="txt"><b>Endlos</b><span id="k-endlos-info"></span></span></button>
       <button class="tile eigen" id="k-eigen"><span class="ico"><svg><use href="#i-link"/></svg></span><span class="txt"><b>Eigenes Wort</b><span>Lass Freunde dein Wort raten</span></span></button>
-      <button class="tile schule nurnormal" id="k-schule"><span class="ico"><svg><use href="#i-stift"/></svg></span><span class="txt"><b>Grundschule</b><span>Leichtere Wörter für Kinder</span></span></button>
-      <button class="tile schule nurgs" id="k-normal"><span class="ico"><svg><use href="#i-haus"/></svg></span><span class="txt"><b>Alle Wörter</b><span>Zum normalen Spiel</span></span></button>
       <button class="tile hilfe" id="k-hilfe"><span class="ico"><svg><use href="#i-hilfe"/></svg></span><span class="txt"><b>So geht’s</b><span>Regeln in vier Schritten</span></span></button>
     </div>
   </main>
@@ -108,9 +106,9 @@
 <div id="ansage" class="weg" aria-live="polite"></div>
 <div id="fenster" class="fenster" hidden><div id="f-karte" class="fkarte" role="dialog" aria-modal="true" tabindex="-1"></div></div>
 <noscript><p class="mitte">Für dieses Spiel muss JavaScript eingeschaltet sein.</p></noscript>
-<script src="js/woerter.js?v=3"></script>
-<script src="js/logik.js?v=3"></script>
-<script src="js/ton.js?v=3"></script>
-<script src="js/app.js?v=3"></script>
+<script src="js/woerter.js?v=4"></script>
+<script src="js/logik.js?v=4"></script>
+<script src="js/ton.js?v=4"></script>
+<script src="js/app.js?v=4"></script>
 </body>
 </html>

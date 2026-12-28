@@ -16,6 +16,16 @@ const ergebnis=(m,n)=>ergebnisse(m).find(e=>e.n===n);
 const offen=m=>lager.lesen('offen_'+m,null);
 const levelNr=()=>ergebnisse('level').length+1;            // Level werden der Reihe nach gespielt
 
+/* ---------- Ton ---------- */
+const ton=(...a)=>TON.spiele(...a);
+function tonSetzen(an){TON.an=an;for(const b of document.querySelectorAll('[data-ton]')){
+  b.innerHTML=svg(an?'ton':'stumm');b.classList.toggle('stumm',!an);b.setAttribute('aria-label',an?'Ton ausschalten':'Ton einschalten')}}
+tonSetzen(lager.lesen('ton',1)===1);
+for(const e of['pointerdown','pointerup','click','keydown'])addEventListener(e,()=>TON.wecken(),true);
+addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.matches('[data-ton]')){lager.schreiben('ton',TON.an?0:1);tonSetzen(!TON.an);TON.wecken();setTimeout(ton,60,'knopf')}
+  else if(!b.matches('.taste,[data-w],#s-aufgeben,#s-tipp,[data-ja]'))ton('knopf')});
+
 /* ---------- Seiten ---------- */
 let seite='start', spiel=null, beschaeftigt=false, lauf=0;
 function zeige(name){
@@ -90,14 +100,22 @@ function zeichne(){
   b.innerHTML=brettHTML(p,ende?p.loesung:wort,p.geloest?'richtig':ende?'falsch':'');
   spiel.teil=punktSetzen(b,p,spiel.teil);
   $('s-versuch').textContent=`${p.nummer} / ${VERSUCHE}`;
-  $('s-punkte').innerHTML=Array.from({length:PUNKTE},(_,i)=>`<span class="${i<p.punkte?'an':''}"></span>`).join('');
-  $('s-punkte').setAttribute('aria-label',`${p.punkte} von ${PUNKTE}`);
+  $('s-punkte').innerHTML=p.verloren?'Keine Punkte':`<b>${p.punkte}</b> ${p.punkte===1?'Punkt':'Punkte'}${p.fertig?'':' möglich'}`;
+  zonen(p);
   $('s-text').innerHTML=erklaerung(p);
   const liste=!$('s-tippliste').hidden;
-  $('s-aktionen').hidden=ende||liste;$('tastatur').hidden=ende||liste;$('s-ende').hidden=!ende;
+  $('s-aktionen').hidden=ende||liste;$('abc').hidden=$('tastatur').hidden=ende||liste;$('s-ende').hidden=!ende;
   $('s-tipp').disabled=p.tipp;
   if(ende)$('s-weiter').textContent={tag:'Startseite',level:spiel.n<LEVEL.length?'Nächstes Level':'Startseite',endlos:'Nächstes Wort',eigen:'Startseite'}[spiel.modus];
   tasten()}
+/* Fünf Zonen mit 14 Versuchen: Pfeil = wohin das Wort gerutscht ist, großer Punkt = aktueller Versuch */
+function zonen(p){
+  let i=0;$('s-zonen').innerHTML=STUFEN.map((anzahl,z)=>{const wert=PUNKTE-z,ab=i;let html='';
+    for(;i<ab+anzahl;i++){const w=p.versuche[i];
+      html+=`<i class="${w?(w===p.loesung?'ziel':'pfeil '+(INDEX.get(w)<p.ziel?'hoch':'runter')):i===p.versuche.length&&!p.fertig?'dran':''}"></i>`}
+    const jetzt=!p.verloren&&p.punkte===wert,vorbei=p.verloren||p.punkte<wert;
+    return`<div class="zone${jetzt?' jetzt':vorbei?' vorbei':''}"><div>${html}</div><b>${wert}</b></div>`}).join('');
+  $('s-zonen').setAttribute('aria-label',p.verloren?'Keine Punkte':`Versuch ${p.nummer} von ${VERSUCHE}, ${p.punkte} von ${PUNKTE} Punkten`)}
 function erklaerung(p){
   if(p.geloest)return`Gelöst mit <b>${p.versuche.length}</b> ${p.versuche.length===1?'Versuch':'Versuchen'}.`;
   if(p.verloren)return`Das gesuchte Wort war <b>${gross(p.loesung)}</b>.`;
@@ -105,7 +123,7 @@ function erklaerung(p){
   if(p.versuche.length>3)return'';
   const o=p.obenWort&&gross(p.obenWort),u=p.untenWort&&gross(p.untenWort),a=prozent(p.abstandOben),b=prozent(p.abstandUnten);
   const wo=o&&u?`zwischen <b>${o}</b> und <b>${u}</b>`:o?`nach <b>${o}</b>`:`vor <b>${u}</b>`;
-  const nah=a===b?`Es ist von beiden gleich weit weg.`:`Es liegt näher ${p.abstandOben<p.abstandUnten?'am oberen':'am unteren'} Rand: <b>${p.abstandOben<p.abstandUnten?a:b} %</b> des Wörterbuchs entfernt.`;
+  const nah=a===b?`Es ist von beiden gleich weit weg.`:`Es liegt näher ${p.abstandOben<p.abstandUnten?'am oberen':'am unteren'} Rand: <b>${p.abstandOben<p.abstandUnten?a:b}&nbsp;%</b> des Wörterbuchs entfernt.`;
   return`Das Wort kommt ${wo}. ${nah}`}
 
 /* ---------- Tastatur ---------- */
@@ -115,8 +133,12 @@ $('tastatur').innerHTML=['qwertzuiopü','asdfghjklöä','>yxcvbnm<'].map(r=>'<di
 $('tastatur').addEventListener('pointerdown',e=>{const t=e.target.closest('.taste');if(t&&e.button===0){e.preventDefault();taste(t.dataset.t)}});
 $('tastatur').addEventListener('mousedown',e=>e.preventDefault());           // Fokus nicht wegnehmen
 $('tastatur').addEventListener('click',e=>{const t=e.target.closest('.taste');if(t&&e.detail===0)taste(t.dataset.t)}); // Bedienhilfen
+/* Alphabet über der Tastatur: mögliche Anfangsbuchstaben. Die Tastatur selbst richtet sich nach der aktuellen Stelle. */
+$('abc').innerHTML=[...ALPHABET.slice(0,26)].map(c=>`<span>${gross(c)}</span>`).join('');
 function tasten(){
-  const{p,wort}=spiel,ok=p.moeglich(wort);
+  const{p,wort}=spiel,ok=p.moeglich(wort),start=p.moeglich(''),an=[...ALPHABET.slice(0,26)].filter(start);
+  [...$('abc').children].forEach((s,i)=>s.classList.toggle('aus',!start(ALPHABET[i])));
+  $('abc').setAttribute('aria-label',`Mögliche Anfangsbuchstaben: ${gross(an[0])} bis ${gross(an.at(-1))}`);
   for(const t of document.querySelectorAll('.taste')){const c=t.dataset.t;
     if(c==='ok')t.classList.toggle('aus',wort.length<5);else if(c!=='weg')t.classList.toggle('aus',!ok(c))}}
 addEventListener('keydown',e=>{
@@ -130,8 +152,8 @@ function taste(t){
   if(!spiel||beschaeftigt||spiel.p.fertig||!$('s-tippliste').hidden)return;
   $('meldung').hidden=true;
   if(t==='ok')return raten();
-  if(t==='weg')spiel.wort=spiel.wort.slice(0,-1);
-  else if(spiel.wort.length<5)spiel.wort+=t;else return;
+  if(t==='weg'){if(!spiel.wort)return;spiel.wort=spiel.wort.slice(0,-1);ton('weg',spiel.wort.length)}
+  else if(spiel.wort.length<5){ton('taste',spiel.wort.length);spiel.wort+=t}else return;
   mitteZeichnen();tasten()}
 function mitteZeichnen(){
   const w=spiel.wort;$('brett').querySelectorAll('.aktiv .feld').forEach((f,i)=>{
@@ -144,17 +166,17 @@ function melde(text,dauer=2600){const m=$('meldung');m.innerHTML=text;m.hidden=f
 const wackeln=el=>ruhig||el.animate([0,-8,8,-6,6,0].map(x=>({transform:`translateX(${x}px)`})),340);
 async function raten(){
   const{p,wort}=spiel,aktiv=$('brett').querySelector('.aktiv');
-  if(wort.length<5){wackeln(aktiv);return melde('Das Wort braucht 5 Buchstaben')}
+  if(wort.length<5){ton('nein');wackeln(aktiv);return melde('Das Wort braucht 5 Buchstaben')}
   const grund=p.pruefen(wort);
-  if(grund){wackeln(aktiv);
+  if(grund){ton('nein');wackeln(aktiv);
     return melde(grund==='unbekannt'?'Dieses Wort kenne ich nicht':grund==='davor'?`Das Wort muss nach ${gross(p.obenWort)} kommen`:`Das Wort muss vor ${gross(p.untenWort)} kommen`)}
   const l=lauf;beschaeftigt=true;
   const folge=p.raten(wort);sichern();if(p.fertig)abschliessen();
-  const f=[...aktiv.children];
+  const f=[...aktiv.children];if(folge!=='treffer')ton(folge);
   if(folge==='treffer'){
-    for(const x of f){if(!ruhig)x.animate([{transform:'none'},{transform:'translateY(-22%) scale(1.06)'},{transform:'none'}],360);
+    for(const[i,x]of f.entries()){ton('treffer',i);if(!ruhig)x.animate([{transform:'none'},{transform:'translateY(-22%) scale(1.06)'},{transform:'none'}],360);
       x.style.background='linear-gradient(135deg,#22d3ee,#3ddc84)';x.style.color='#0b1230';await warte(110)}
-    await warte(500)
+    ton('geloest');await warte(500)
   }else if(!ruhig){
     const weg=aktiv.offsetHeight*1.16*(folge==='oben'?-1:1);aktiv.style.position='relative';aktiv.style.zIndex=2;
     f.forEach((x,i)=>x.animate([{transform:'none'},{transform:`translateY(${weg}px)`,background:'linear-gradient(160deg,#7c5cf0,#5b3fd0)',color:'#fff'}],{duration:320,delay:i*60,easing:'ease-in-out',fill:'forwards'}));
@@ -162,6 +184,7 @@ async function raten(){
   if(l!==lauf)return;
   spiel.wort='';beschaeftigt=false;zeichne();
   $('ansage').textContent=folge==='treffer'?'Gelöst!':`${wort}: Das geheime Wort kommt ${folge==='oben'?'danach':'davor'}. Oben ${prozent(p.abstandOben)} Prozent, unten ${prozent(p.abstandUnten)} Prozent.`;
+  if(p.verloren)ton('verloren');
   if(p.fertig){await warte(p.geloest?250:1100);if(l===lauf&&$('fenster').hidden)auswertung()}}
 function abschliessen(){
   const{modus,n,p}=spiel;if(ergebnis(modus,n))return;
@@ -169,7 +192,7 @@ function abschliessen(){
   lager.schreiben('offen_'+modus,null)}
 $('s-aufgeben').onclick=()=>{if(beschaeftigt)return;
   frage('Aufgeben?','Das Rätsel zählt dann als verloren und du siehst die Lösung.','Aufgeben','Weiterspielen',()=>{
-    spiel.p.aufgegeben=true;abschliessen();zeichne();const l=lauf;warte(900).then(()=>l===lauf&&$('fenster').hidden&&auswertung())})};
+    spiel.p.aufgegeben=true;abschliessen();zeichne();ton('verloren');const l=lauf;warte(900).then(()=>l===lauf&&$('fenster').hidden&&auswertung())})};
 $('s-ergebnis').onclick=$('s-statistik').onclick=()=>auswertung();
 $('s-weiter').onclick=weiter;
 function weiter(){
@@ -180,12 +203,12 @@ function weiter(){
 /* ---------- Tipp: einer pro Rätsel ---------- */
 $('s-tipp').onclick=()=>{const p=spiel.p;if(beschaeftigt||p.tipp)return;
   frage('Tipp benutzen?','Du bekommst bis zu 10 Wörter, die in die Lücke passen. Eins davon darfst du raten. Das geht einmal pro Rätsel.','Wörter zeigen','Abbrechen',()=>{
-    p.tipp=true;sichern();
+    p.tipp=true;sichern();ton('tipp');
     $('s-tippworte').innerHTML=p.vorschlaege().map(w=>`<button data-w="${w}">${w}</button>`).join('');
     $('s-tippliste').hidden=false;zeichne()})};
 $('s-tippworte').onclick=async e=>{const b=e.target.closest('button');if(!b)return;
   $('s-tippliste').hidden=true;spiel.wort='';zeichne();beschaeftigt=true;const l=lauf;
-  for(const c of b.dataset.w){await warte(100);if(l!==lauf)return;spiel.wort+=c;mitteZeichnen()}
+  for(const c of b.dataset.w){await warte(100);if(l!==lauf)return;ton('taste',spiel.wort.length);spiel.wort+=c;mitteZeichnen()}
   await warte(250);if(l!==lauf)return;beschaeftigt=false;raten()};
 function tippSchliessen(danach){frage('Ohne Wort schließen?','Die Vorschläge kommen in diesem Rätsel nicht wieder.','Schließen','Wort aussuchen',()=>{$('s-tippliste').hidden=true;zeichne();danach?.()})}
 $('s-tippzu').onclick=()=>tippSchliessen();
@@ -265,9 +288,9 @@ function hilfe(){
   const k=fenster(`<h2>So geht’s</h2><div class="hilfetext"><p>Finde das geheime Wort mit <b>5 Buchstaben</b>. Du hast <b>${VERSUCHE} Versuche</b>. Alle Wörter sind sortiert wie im Wörterbuch, von A bis Z. Ä, Ö und Ü zählen wie A, O und U.</p><ol>
   <li><b>1. Rate irgendein Wort.</b><div class="brett"></div></li>
   <li><b>2. Dein Wort rutscht nach oben oder unten.</b> Hier nach unten: Das geheime Wort kommt also <b>vor MUSIK</b>. Rutscht es nach oben, kommt das geheime Wort danach.<div class="brett"></div></li>
-  <li><b>3. Mach die Lücke kleiner.</b> Das nächste Wort muss zwischen die beiden passen. Der <b>gelbe Punkt</b> zeigt, an welchem Rand das geheime Wort näher liegt.<div class="brett"></div></li>
+  <li><b>3. Mach die Lücke kleiner.</b> Das nächste Wort muss zwischen die beiden passen. Der <b>gelbe Punkt</b> zeigt, an welchem Rand das geheime Wort näher liegt. Über der Tastatur siehst du, mit welchen Buchstaben das Wort noch anfangen kann.<div class="brett"></div></li>
   <li><b>4. Achte auf die Zahlen.</b> Sie sagen, wie viel Prozent des Wörterbuchs zwischen dem Rand und dem geheimen Wort liegen. Je kleiner die Zahl, desto näher bist du dran.</li>
-  <li><b>Punkte:</b> 5 Punkte bis Versuch 5, dann 4 bis Versuch 8, 3 bis Versuch 11, 2 bis Versuch 13 und 1 beim letzten. <b>Tipp:</b> Einmal pro Rätsel zeigt dir die Lampe passende Wörter.</li></ol></div>
+  <li><b>Punkte:</b> Der Balken oben zeigt deine 14 Versuche in fünf Zonen. In der ersten bekommst du 5 Punkte, in jeder weiteren einen weniger. Die kleinen Pfeile zeigen, wohin deine Wörter gerutscht sind. <b>Tipp:</b> Einmal pro Rätsel zeigt dir die Lampe passende Wörter.</li></ol></div>
   <div class="knoepfe"><button class="knopf haupt" data-zu>Alles klar</button></div>`);
   k.querySelectorAll('.brett').forEach((el,i)=>{el.innerHTML=brettHTML(...b[i]);punktSetzen(el,b[i][0])})}
 

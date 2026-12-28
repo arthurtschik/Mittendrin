@@ -32,6 +32,7 @@ h1 span{background:linear-gradient(90deg,#22d3ee,#3ddc84 60%,#d4f542);-webkit-ba
 .tile::before{content:"";position:absolute;inset:0 0 auto 0;height:7px;background:linear-gradient(90deg,var(--c),var(--c2))}
 .tile:hover,.tile:focus-visible{transform:translateY(-4px);border-color:var(--c);box-shadow:0 14px 40px -12px var(--c)}
 .tile:active{transform:none}
+.hilfe{grid-column:1/-1}
 .gross{grid-column:1/-1;padding:28px 24px 22px}
 .ico{flex:none;width:54px;height:54px;border-radius:18px;background:linear-gradient(135deg,var(--c),var(--c2));display:grid;place-items:center;color:#120d38}
 .ico svg{width:62%;height:62%}
@@ -44,6 +45,14 @@ h1 span{background:linear-gradient(90deg,#22d3ee,#3ddc84 60%,#d4f542);-webkit-ba
 footer{margin-top:clamp(28px,6vh,60px);border-top:1px solid var(--line);padding:22px 0 30px;text-align:center;font-size:.88em;color:var(--faint)}
 footer a{margin:0 .8em;font-weight:800;color:var(--dim)}
 footer p{margin:.6em 0 0}
+
+/* Grundschule: gleiche Seite, eigener Name und blaugrüner Hintergrund */
+body:not(.gs) .nurgs,body.gs .nurnormal{display:none}
+body.gs{background:radial-gradient(60vmax 60vmax at 12% 0%,rgba(37,99,235,.6),transparent 60%),radial-gradient(55vmax 55vmax at 95% 40%,rgba(13,148,136,.42),transparent 60%),radial-gradient(40vmax 40vmax at 85% 0%,rgba(255,210,63,.18),transparent 60%),linear-gradient(#0d1a45,var(--stage-2));background-attachment:fixed}
+.schule{--c:#ffd23f;--c2:#3ddc84}
+.gsschild{display:inline-block;margin:.9em auto 0;background:var(--yellow);color:#2b1d00;font-family:"Fredoka",sans-serif;font-weight:600;font-size:1.15rem;border-radius:999px;padding:.1em 1em}
+.leiste small{display:block;font-size:.72rem;font-weight:500;color:var(--yellow);line-height:1.1}
+.leiste h2{line-height:1.15}
 
 /* Kopfleiste und Knöpfe */
 .leiste{display:flex;align-items:center;gap:8px;padding:max(10px,env(safe-area-inset-top)) 0 6px}
@@ -172,7 +181,7 @@ footer p{margin:.6em 0 0}
 .back{display:inline-block;margin:0 0 1em;font-weight:800;text-decoration:none}
 
 @media (max-width:600px){
-  .tile:not(.gross){flex-direction:column;align-items:flex-start;gap:10px}
+  .tile:not(.gross,.hilfe){flex-direction:column;align-items:flex-start;gap:10px}
   .gross{flex-wrap:wrap}.gross .go{width:100%;text-align:center}
 }
 @media (max-height:600px){:root{--k:min(13.2vw,8.2dvh)}.stand>span{font-size:.85rem;line-height:1.2}.stand{row-gap:3px}.zone{padding:2px 5px 1px}.zone b{margin-top:0;font-size:.72rem;line-height:1.1}.abc{margin-bottom:6px}.erklaer{min-height:0;font-size:.85rem}.taste{height:max(30px,8dvh)}.aktionen{padding:2px 16px 4px}.leiste{padding-top:4px}}

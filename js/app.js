@@ -11,9 +11,14 @@ const lager={
   lesen(k,sonst){try{return JSON.parse(localStorage.getItem('mittendrin_'+k))??sonst}catch{return sonst}},
   schreiben(k,v){try{localStorage.setItem('mittendrin_'+k,JSON.stringify(v))}catch{}}
 };
-const ergebnisse=m=>lager.lesen('ergebnisse_'+m,[]);
+/* Grundschulmodus: gleiche Spielarten, eigene Wörter, eigener Spielstand (Einträge mit gs_) */
+let gs=false;
+const worte=()=>gs?GRUNDSCHULE:ALLE;
+const stand=m=>(gs?'gs_':'')+m;
+function setzeGs(an){gs=an;document.body.classList.toggle('gs',an)}
+const ergebnisse=m=>lager.lesen('ergebnisse_'+stand(m),[]);
 const ergebnis=(m,n)=>ergebnisse(m).find(e=>e.n===n);
-const offen=m=>lager.lesen('offen_'+m,null);
+const offen=m=>lager.lesen('offen_'+stand(m),null);
 const levelNr=()=>ergebnisse('level').length+1;            // Level werden der Reihe nach gespielt
 
 /* ---------- Ton ---------- */
@@ -33,20 +38,24 @@ function zeige(name){
   for(const s of document.querySelectorAll('.seite'))s.hidden=s.id!==name;
   seite=name;scrollTo(0,0)}
 function gehe(name){                                       // vorwärts, damit die Zurück-Taste funktioniert
-  if(seite==='start'||!history.state)history.pushState({s:name},'',basis());
+  if(seite==='start'||!history.state)history.pushState({s:name,gs},'',basis());
   zeige(name)}
-const basis=()=>location.origin+location.pathname;
+const basis=()=>location.origin+location.pathname+(gs?'?grundschule':'');
 function heim(){if(history.state)history.back();else{history.replaceState(null,'',basis());startseite()}}
 addEventListener('popstate',()=>{
-  if(!$('fenster').hidden){fensterZu();if(seite!=='start'){history.pushState({s:seite},'',basis());return}}
+  if(!$('fenster').hidden){fensterZu();if(seite!=='start'){history.pushState({s:seite,gs},'',spiel?.modus==='eigen'?wortLink(spiel.n):basis());return}}
+  setzeGs(!!history.state?.gs);
   startseite()});
 for(const b of document.querySelectorAll('[data-zurueck]'))b.onclick=()=>{
   if(!$('s-tippliste').hidden)return tippSchliessen(heim);heim()};
 
+$('k-schule').onclick=()=>{setzeGs(true);history.pushState({s:'start',gs,vor:true},'',basis());startseite();scrollTo(0,0)};
+$('k-normal').onclick=()=>{if(history.state?.vor)return history.back();setzeGs(false);history.replaceState(null,'',basis());startseite();scrollTo(0,0)};
+
 function startseite(){
   zeige('start');spiel=null;uhr();
   const n=levelNr(),e=offen('endlos'),s=ergebnisse('endlos').filter(x=>x.s).length;
-  $('k-level-info').textContent=n>LEVEL.length?`Alle ${LEVEL.length} gespielt`:`Level ${n} von ${LEVEL.length}`;
+  $('k-level-info').textContent=n>worte().level.length?`Alle ${worte().level.length} gespielt`:`Level ${n} von ${worte().level.length}`;
   $('k-endlos-info').textContent=e&&e.w.length?'Weiterspielen':s?`${s} ${s===1?'Wort':'Wörter'} gelöst`:'So viele Wörter, wie du magst'}
 let uhrTag=0;
 function uhr(){
@@ -62,7 +71,7 @@ function starte(modus,n,loesung,wieder){
   const o=wieder||(offen(modus)||{}),passt=o.n===n,e=ergebnis(modus,n);
   const p=e?new Partie(loesung,e.w,e.t,!e.s):new Partie(loesung,passt?o.w:[],passt&&o.t);
   spiel={modus,n,p,wort:''};
-  gehe('spiel');
+  gehe('spiel');if(modus==='eigen')history.replaceState(history.state,'',wortLink(n)); // Neuladen führt zurück zum Wort
   $('s-titel').textContent={tag:`Tageswort Nr. ${n}`,level:`Level ${n}`,endlos:'Endlos',eigen:'Eigenes Wort'}[modus];
   $('s-tippliste').hidden=true;
   if(!e)sichern();
@@ -71,13 +80,13 @@ function starte(modus,n,loesung,wieder){
   else if(e)auswertung()}
 function sichern(){const{modus,n,p}=spiel;
   const d={n,w:p.versuche,t:p.tipp};if(modus==='endlos'||modus==='eigen')d.c=wortZuCode(p.loesung);
-  lager.schreiben('offen_'+modus,d)}
-const tagSpielen=()=>{uhrTag=tagNr();starte('tag',uhrTag,tagesWort(uhrTag))};
+  lager.schreiben('offen_'+stand(modus),d)}
+const tagSpielen=()=>{uhrTag=tagNr();starte('tag',uhrTag,tagesWort(uhrTag,worte()))};
 function endlosSpielen(){
   const o=offen('endlos'),l=o&&codeZuWort(o.c);
   if(l&&INDEX.has(l)&&!ergebnis('endlos',o.n))return starte('endlos',o.n,l,o);
-  const letzte=ergebnisse('endlos').slice(-200).map(e=>e.w.at(-1));let w;
-  do w=DICT[LOESUNGEN[Math.floor(Math.random()*LOESUNGEN.length)]];while(letzte.includes(w)||w===tagesWort(tagNr()));
+  const pool=worte().pool,letzte=ergebnisse('endlos').slice(-200).map(e=>e.w.at(-1));let w;
+  do w=DICT[pool[Math.floor(Math.random()*pool.length)]];while(letzte.includes(w)||w===tagesWort(tagNr(),worte()));
   starte('endlos',ergebnisse('endlos').length+1,w,{})}
 $('k-tag').onclick=tagSpielen;$('k-endlos').onclick=endlosSpielen;
 $('k-level').onclick=levelSeite;$('k-eigen').onclick=eigenSeite;$('k-hilfe').onclick=()=>hilfe();$('s-hilfe').onclick=()=>hilfe();
@@ -106,7 +115,7 @@ function zeichne(){
   const liste=!$('s-tippliste').hidden;
   $('s-aktionen').hidden=ende||liste;$('abc').hidden=$('tastatur').hidden=ende||liste;$('s-ende').hidden=!ende;
   $('s-tipp').disabled=p.tipp;
-  if(ende)$('s-weiter').textContent={tag:'Startseite',level:spiel.n<LEVEL.length?'Nächstes Level':'Startseite',endlos:'Nächstes Wort',eigen:'Startseite'}[spiel.modus];
+  if(ende)$('s-weiter').textContent={tag:'Startseite',level:spiel.n<worte().level.length?'Nächstes Level':'Startseite',endlos:'Nächstes Wort',eigen:'Startseite'}[spiel.modus];
   tasten()}
 /* Fünf Zonen mit 14 Versuchen: Pfeil = wohin das Wort gerutscht ist, großer Punkt = aktueller Versuch */
 function zonen(p){
@@ -123,6 +132,7 @@ function erklaerung(p){
   if(p.versuche.length>3)return'';
   const o=p.obenWort&&gross(p.obenWort),u=p.untenWort&&gross(p.untenWort),a=prozent(p.abstandOben),b=prozent(p.abstandUnten);
   const wo=o&&u?`zwischen <b>${o}</b> und <b>${u}</b>`:o?`nach <b>${o}</b>`:`vor <b>${u}</b>`;
+  if(gs)return`Das Wort kommt ${wo}.${o&&u&&a!==b?` Es ist näher an <b>${p.abstandOben<p.abstandUnten?o:u}</b>.`:''}`;
   const nah=a===b?`Es ist von beiden gleich weit weg.`:`Es liegt näher ${p.abstandOben<p.abstandUnten?'am oberen':'am unteren'} Rand: <b>${p.abstandOben<p.abstandUnten?a:b}&nbsp;%</b> des Wörterbuchs entfernt.`;
   return`Das Wort kommt ${wo}. ${nah}`}
 
@@ -188,15 +198,15 @@ async function raten(){
   if(p.fertig){await warte(p.geloest?250:1100);if(l===lauf&&$('fenster').hidden)auswertung()}}
 function abschliessen(){
   const{modus,n,p}=spiel;if(ergebnis(modus,n))return;
-  lager.schreiben('ergebnisse_'+modus,[...ergebnisse(modus),{n,s:p.geloest?1:0,p:p.punkte,w:p.versuche,t:p.tipp}]);
-  lager.schreiben('offen_'+modus,null)}
+  lager.schreiben('ergebnisse_'+stand(modus),[...ergebnisse(modus),{n,s:p.geloest?1:0,p:p.punkte,w:p.versuche,t:p.tipp}]);
+  lager.schreiben('offen_'+stand(modus),null)}
 $('s-aufgeben').onclick=()=>{if(beschaeftigt)return;
   frage('Aufgeben?','Das Rätsel zählt dann als verloren und du siehst die Lösung.','Aufgeben','Weiterspielen',()=>{
     spiel.p.aufgegeben=true;abschliessen();zeichne();ton('verloren');const l=lauf;warte(900).then(()=>l===lauf&&$('fenster').hidden&&auswertung())})};
 $('s-ergebnis').onclick=$('s-statistik').onclick=()=>auswertung();
 $('s-weiter').onclick=weiter;
 function weiter(){
-  if(spiel.modus==='level'&&spiel.n<LEVEL.length)return starte('level',spiel.n+1,LEVEL[spiel.n]);
+  const l=worte().level;if(spiel.modus==='level'&&spiel.n<l.length)return starte('level',spiel.n+1,l[spiel.n]);
   if(spiel.modus==='endlos')return endlosSpielen();
   heim()}
 
@@ -204,7 +214,7 @@ function weiter(){
 $('s-tipp').onclick=()=>{const p=spiel.p;if(beschaeftigt||p.tipp)return;
   frage('Tipp benutzen?','Du bekommst bis zu 10 Wörter, die in die Lücke passen. Eins davon darfst du raten. Das geht einmal pro Rätsel.','Wörter zeigen','Abbrechen',()=>{
     p.tipp=true;sichern();ton('tipp');
-    $('s-tippworte').innerHTML=p.vorschlaege().map(w=>`<button data-w="${w}">${w}</button>`).join('');
+    $('s-tippworte').innerHTML=p.vorschlaege(worte()).map(w=>`<button data-w="${w}">${w}</button>`).join('');
     $('s-tippliste').hidden=false;zeichne()})};
 $('s-tippworte').onclick=async e=>{const b=e.target.closest('button');if(!b)return;
   $('s-tippliste').hidden=true;spiel.wort='';zeichne();beschaeftigt=true;const l=lauf;
@@ -237,7 +247,7 @@ const balken=k=>k.querySelectorAll('[data-b]').forEach(b=>b.style.width=b.datase
 const MODUS={tag:'Tageswort',level:'Level',endlos:'Endlos',eigen:'Eigene Wörter'};
 function auswertung(){
   const{modus,n,p}=spiel;
-  if(!p.fertig){balken(fenster(`<h2>Statistik</h2><p>${MODUS[modus]}</p>${statistikHTML(modus).html}`));return}
+  if(!p.fertig){balken(fenster(`<h2>Statistik</h2><p>${gs?'Grundschule: ':''}${MODUS[modus]}</p>${statistikHTML(modus).html}`));return}
   const lob=p.geloest?(p.punkte===5?'Meisterhaft!':p.punkte>=3?'Gelöst!':'Geschafft!'):'Leider nicht gelöst';
   const k=fenster(`<h2>${lob}</h2><div class="wort ${p.geloest?'richtig':'falsch'}"><div class="reihe">${felder(p.loesung)}</div></div>
    <p>${p.geloest?`${p.versuche.length} ${p.versuche.length===1?'Versuch':'Versuche'}, ${p.punkte} ${p.punkte===1?'Punkt':'Punkte'}`:'Beim nächsten Wort klappt es bestimmt.'}</p>
@@ -248,20 +258,21 @@ function auswertung(){
   balken(k);uhr();
   k.querySelector('[data-weiter]').onclick=()=>{fensterZu();weiter()};
   const t=k.querySelector('[data-teilen]');
-  if(t)t.onclick=()=>teilen(teilenText(modus==='tag'?`Mittendrin Nr. ${n}`:'Mittendrin, eigenes Wort',p,modus==='eigen'?`${basis()}?wort=${n}`:basis()))}
+  if(t)t.onclick=()=>teilen(teilenText(`Mittendrin${gs?' Grundschule':''}${modus==='tag'?` Nr. ${n}`:', eigenes Wort'}`,p,modus==='eigen'?wortLink(n):basis()))}
+const wortLink=c=>basis()+(gs?'&':'?')+'wort='+c;
 async function teilen(text){
   if(navigator.share&&matchMedia('(pointer: coarse)').matches){try{return await navigator.share({text})}catch(e){if(e.name==='AbortError')return}}
   try{await navigator.clipboard.writeText(text);melde('In die Zwischenablage kopiert')}catch{melde('Kopieren hat nicht geklappt')}}
 
 /* ---------- Level ---------- */
 function levelSeite(){
-  gehe('levelwahl');const erg=new Map(ergebnisse('level').map(e=>[e.n,e])),n=levelNr(),g=[...erg.values()].filter(e=>e.s).length;
-  $('l-info').textContent=`${g} von ${LEVEL.length} gelöst`;
-  $('l-raster').innerHTML=LEVEL.map((_,i)=>{const e=erg.get(i+1),k=e?(e.s?'ok':'nein'):i+1===n?'dran':'zu';
+  gehe('levelwahl');const erg=new Map(ergebnisse('level').map(e=>[e.n,e])),n=levelNr(),g=[...erg.values()].filter(e=>e.s).length,l=worte().level;
+  $('l-info').textContent=`${g} von ${l.length} gelöst`;
+  $('l-raster').innerHTML=l.map((_,i)=>{const e=erg.get(i+1),k=e?(e.s?'ok':'nein'):i+1===n?'dran':'zu';
     return`<button class="${k}" data-n="${i+1}" ${k==='zu'?'disabled':''} aria-label="Level ${i+1}${e?(e.s?', gelöst':', nicht gelöst'):''}">${i+1}</button>`}).join('');
   $('l-raster').querySelector('.dran')?.scrollIntoView({block:'center'})}
-$('l-raster').onclick=e=>{const b=e.target.closest('button');if(b)starte('level',+b.dataset.n,LEVEL[b.dataset.n-1])};
-$('l-statistik').onclick=()=>balken(fenster(`<h2>Statistik</h2><p>Level</p>${statistikHTML('level').html}`));
+$('l-raster').onclick=e=>{const b=e.target.closest('button');if(b)starte('level',+b.dataset.n,worte().level[b.dataset.n-1])};
+$('l-statistik').onclick=()=>balken(fenster(`<h2>Statistik</h2><p>${gs?'Grundschule: ':''}Level</p>${statistikHTML('level').html}`));
 
 /* ---------- Eigenes Wort ---------- */
 function eigenSeite(){gehe('eigen');$('e-form').hidden=false;$('e-fertig').hidden=true;$('e-wort').value='';$('e-fehler').textContent='';$('e-wort').focus()}
@@ -271,7 +282,7 @@ $('e-form').onsubmit=e=>{e.preventDefault();const w=$('e-wort').value.trim().toL
   if([...w].length!==5)return $('e-fehler').textContent='Das Wort braucht genau 5 Buchstaben.';
   if(!INDEX.has(w))return $('e-fehler').textContent=w.includes('ß')?'Wörter mit ß gibt es im Spiel nicht.':'Dieses Wort kenne ich nicht.';
   const c=wortZuCode(w);lager.schreiben('meine',[...new Set([...lager.lesen('meine',[]),c])]);
-  $('e-link').textContent=`${basis()}?wort=${c}`;$('e-form').hidden=true;$('e-fertig').hidden=false};
+  $('e-link').textContent=wortLink(c);$('e-form').hidden=true;$('e-fertig').hidden=false};
 $('e-teilen').onclick=()=>teilen(`Errätst du mein Wort? Mittendrin:\n${$('e-link').textContent}`);
 function eingeladen(code){
   const w=codeZuWort(code);
@@ -280,7 +291,7 @@ function eingeladen(code){
   if(lager.lesen('meine',[]).includes(code))return fenster(`<h2>Das ist dein Wort</h2><p>Du hast <b>${gross(w)}</b> selbst ausgesucht. Schick den Link an deine Freunde.</p><div class="knoepfe"><button class="knopf haupt" data-zu>Zur Startseite</button></div>`);
   const o=offen('eigen'),mitte=o&&o.n===code&&o.w.length;
   const k=fenster(`<h2>Ein Wort für dich</h2><p>Jemand hat sich ein Wort für dich ausgedacht. Findest du es?</p><div class="knoepfe"><button class="knopf haupt" data-los>${mitte?'Weiterspielen':'Los geht’s'}</button><button class="knopf" data-zu>Später</button></div>`);
-  k.querySelector('[data-los]').onclick=()=>{fensterZu();starte('eigen',code,w)}}
+  k.querySelector('[data-los]').onclick=()=>{fensterZu();history.replaceState(history.state,'',basis());starte('eigen',code,w)}}
 
 /* ---------- Hilfe ---------- */
 function hilfe(){
@@ -295,7 +306,8 @@ function hilfe(){
   k.querySelectorAll('.brett').forEach((el,i)=>{el.innerHTML=brettHTML(...b[i]);punktSetzen(el,b[i][0])})}
 
 /* ---------- Start ---------- */
-const einladung=new URLSearchParams(location.search).get('wort');
-if(history.state||einladung)history.replaceState(null,'',einladung?location.href:basis());
+const adresse=new URLSearchParams(location.search),einladung=adresse.get('wort');
+setzeGs(adresse.has('grundschule'));                       // …/Mittendrin/?grundschule öffnet direkt den Grundschulmodus
+history.replaceState(gs?{s:'start',gs}:null,'',einladung?location.href:basis());
 startseite();
 if(einladung)eingeladen(einladung.toLowerCase());

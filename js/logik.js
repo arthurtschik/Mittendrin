@@ -19,13 +19,14 @@ function wortZuCode(w){let n=0;for(const c of w)n=n*29+ALPHABET.indexOf(c);
 function codeZuWort(code){if(!/^[0-9a-z]{5}$/.test(code))return null;let n=parseInt(code,36);if(n>=MOD)return null;
   n=malMod((n-ADD+MOD)%MOD,INV);let w='';for(let i=0;i<5;i++){w=ALPHABET[n%29]+w;n=Math.floor(n/29)}return w}
 const entpacken=s=>s.match(/.{5}/g).map(codeZuWort);
-const LEVEL=entpacken(LEVEL_CODES), TAGE=entpacken(TAGES_CODES);
-const LOESUNGEN=[...LEVEL,...TAGE].map(w=>INDEX.get(w)).sort((a,b)=>a-b);
+/* Zwei Wortsammlungen: alle Wörter und leichte Wörter für die Grundschule. pool = Stellen im Wörterbuch */
+const sammlung=(l,t)=>{const level=entpacken(l),tage=entpacken(t);return{level,tage,pool:[...level,...tage].map(w=>INDEX.get(w)).sort((a,b)=>a-b)}};
+const ALLE=sammlung(LEVEL_CODES,TAGES_CODES), GRUNDSCHULE=sammlung(GS_LEVEL_CODES,GS_TAGES_CODES);
 
 /* ---------- Tageswort ---------- */
 const mitternacht=d=>new Date(d.getFullYear(),d.getMonth(),d.getDate());
 const tagNr=(d=new Date())=>Math.max(1,Math.round((mitternacht(d)-new Date(...TAG_1))/864e5)+1);
-const tagesWort=nr=>TAGE[(nr-1)%TAGE.length];
+const tagesWort=(nr,s=ALLE)=>s.tage[(nr-1)%s.tage.length];
 function bisMorgen(d=new Date()){const s=Math.max(0,Math.ceil((new Date(d.getFullYear(),d.getMonth(),d.getDate()+1)-d)/1000));
   return[s/3600,s/60%60,s%60].map(x=>String(Math.floor(x)).padStart(2,'0')).join(':')}
 
@@ -56,9 +57,9 @@ class Partie{
     const min=o&&o.slice(0,n)===a?o[n]:'a',max=u&&u.slice(0,n)===a?u[n]:'z';
     return c=>{c=grund(c);return c>=min&&c<=max}}
   /* Bis zu 10 Vorschläge aus dem offenen Bereich, gleichmäßig verteilt. Die Lösung ist nur manchmal dabei. */
-  vorschlaege(zufall=Math.random){
+  vorschlaege(sammlung=ALLE,zufall=Math.random){
     const max=10,wahl=n=>Math.floor(zufall()*n);
-    let pool=LOESUNGEN.filter(i=>i>this.oben&&i<this.unten);
+    let pool=sammlung.pool.filter(i=>i>this.oben&&i<this.unten);
     if(!pool.includes(this.ziel))pool=[...pool,this.ziel].sort((a,b)=>a-b);
     if(pool.length<=max)return pool.map(i=>DICT[i]);
     const mit=wahl(100)<(pool.length<=15?20:pool.length<=20?10:0);
@@ -89,4 +90,4 @@ function teilenText(titel,partie,link){
   let i=0;const reihen=STUFEN.map(n=>z.slice(i,i+=n).join('')).join(' ');
   return`${titel}: ${partie.punkte}/${PUNKTE}\n${'🏆'.repeat(partie.punkte)}\n${reihen}\n${link}`.replace('\n\n','\n')}
 
-if(typeof module!=='undefined')module.exports={DICT,INDEX,LEVEL,TAGE,LOESUNGEN,Partie,wortZuCode,codeZuWort,tagNr,tagesWort,bisMorgen,statistik,teilenText,prozent,falten,VERSUCHE};
+if(typeof module!=='undefined')module.exports={DICT,INDEX,ALLE,GRUNDSCHULE,Partie,wortZuCode,codeZuWort,tagNr,tagesWort,bisMorgen,statistik,teilenText,prozent,falten,VERSUCHE};

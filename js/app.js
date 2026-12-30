@@ -137,8 +137,8 @@ function erklaerung(p){
   return`Das Wort kommt ${wo}. ${nah}`}
 
 /* ---------- Tastatur ---------- */
-$('tastatur').innerHTML=['qwertzuiopü','asdfghjklöä','>yxcvbnm<'].map(r=>'<div>'+[...r].map(c=>
-  c==='>'?'<button class="taste breit ok" data-t="ok">OK</button>':c==='<'?`<button class="taste breit" data-t="weg" aria-label="Löschen">${svg('loeschen')}</button>`:
+$('tastatur').innerHTML=['qwertzuiopü<','asdfghjklöä','yxcvbnm>'].map(r=>'<div>'+[...r].map(c=>
+  c==='>'?'<button class="taste ok" data-t="ok">OK</button>':c==='<'?`<button class="taste loeschen" data-t="weg" aria-label="Löschen">${svg('loeschen')}</button>`:
   `<button class="taste" data-t="${c}">${gross(c)}</button>`).join('')+'</div>').join('');
 $('tastatur').addEventListener('pointerdown',e=>{const t=e.target.closest('.taste');if(t&&e.button===0){e.preventDefault();taste(t.dataset.t)}});
 $('tastatur').addEventListener('mousedown',e=>e.preventDefault());           // Fokus nicht wegnehmen

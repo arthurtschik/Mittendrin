@@ -137,13 +137,16 @@ body.gs{background:radial-gradient(60vmax 60vmax at 12% 0%,rgba(37,99,235,.6),tr
 .abc span{justify-self:center;width:min(100%,clamp(19px,3.1dvh,28px));aspect-ratio:1;border-radius:50%;display:grid;place-items:center;background:rgba(143,119,245,.5);font-family:"Fredoka",sans-serif;font-weight:600;font-size:clamp(.72rem,1.8dvh,.95rem);line-height:1;transition:background .3s,color .3s}
 .abc .aus{background:rgba(255,255,255,.05);color:rgba(255,255,255,.3)}
 .tastatur{width:min(540px,100%);margin:0 auto;padding:0 4px;display:grid;gap:clamp(4px,.9dvh,8px)}
-.tastatur div{display:flex;gap:clamp(3px,.8vw,6px);justify-content:center}
-.taste{flex:1 1 0;min-width:0;height:clamp(34px,5.6dvh,50px);border:0;border-radius:10px;padding:0;background:rgba(255,255,255,.2);font-family:"Fredoka",sans-serif;font-weight:500;font-size:clamp(1.05rem,4.6vw,1.4rem);transition:background .2s,opacity .2s}
+/* Raster aus halben Tasten: Reihe 1 = 12 Tasten, Reihe 2 und 3 eingerückt wie auf einer echten Tastatur */
+.tastatur div{display:grid;grid-template-columns:repeat(24,1fr)}
+.tastatur div:nth-child(2) .taste:first-child{grid-column:2/span 2}
+.tastatur div:nth-child(3) .taste:first-child{grid-column:4/span 2}
+.taste{grid-column:span 2;min-width:0;margin:0 clamp(1.5px,.4vw,3px);height:clamp(34px,5.6dvh,50px);border:0;border-radius:10px;padding:0;background:rgba(255,255,255,.2);font-family:"Fredoka",sans-serif;font-weight:500;font-size:clamp(1.05rem,4.6vw,1.4rem);transition:background .2s,opacity .2s}
 .taste:active{background:rgba(255,255,255,.42)}
 .taste.aus{background:rgba(255,255,255,.05);color:rgba(255,255,255,.32)}
-.taste.breit{flex-grow:1.7;display:grid;place-items:center}
-.taste.breit svg{width:26px;height:26px}
-.taste.ok{background:linear-gradient(135deg,var(--cyan),var(--green));color:#0b1230;font-weight:600;font-size:1.05rem}
+.taste.loeschen{display:grid;place-items:center;background:rgba(255,122,184,.38)}
+.taste.loeschen svg{width:min(26px,84%);height:auto}
+.taste.ok{grid-column:span 6;background:linear-gradient(135deg,var(--cyan),var(--green));color:#0b1230;font-weight:600;font-size:1.05rem}
 .taste.ok.aus{background:rgba(255,255,255,.12);color:rgba(255,255,255,.5)}
 .tippliste{width:min(560px,100% - 20px);margin:0 auto 14px;background:rgba(18,13,56,.85);border:2px solid var(--yellow);border-radius:24px;padding:12px 16px 18px}
 .tippkopf{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;font-family:"Fredoka",sans-serif;font-size:1.1em}

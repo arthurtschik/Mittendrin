@@ -31,10 +31,24 @@ addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
   if(b.matches('[data-ton]')){lager.schreiben('ton',TON.an?0:1);tonSetzen(!TON.an);TON.wecken();setTimeout(ton,60,'knopf')}
   else if(!b.matches('.taste,[data-w],#s-aufgeben,#s-tipp,[data-ja]'))ton('knopf')});
 
+/* ---------- Fühlen ---------- */
+/* Android: navigator.vibrate. iPhone kennt das nicht und tickt nur, wenn der Finger selbst einen Schalter
+   (input switch) umlegt; ab iOS 26.5 zählt kein Klick aus dem Skript. Deshalb liegt dort in jeder Taste ein unsichtbares Label. */
+let finger=false;
+addEventListener('pointerdown',e=>{finger=e.pointerType==='touch'},true);
+addEventListener('keydown',()=>{finger=false},true);
+const fuehl=muster=>{if(finger&&navigator.vibrate&&navigator.userActivation?.hasBeenActive!==false)navigator.vibrate(muster)};
+function tickLabels(){
+  if(navigator.vibrate||!navigator.maxTouchPoints||!('switch' in HTMLInputElement.prototype))return;
+  for(const t of document.querySelectorAll('.taste')){
+    t.insertAdjacentHTML('beforeend','<label class="tick" aria-hidden="true"><input type="checkbox" switch tabindex="-1"></label>');
+    t.querySelector('input').addEventListener('click',e=>e.stopPropagation())}}   // der weitergereichte zweite Klick
+
 /* ---------- Seiten ---------- */
 let seite='start', spiel=null, beschaeftigt=false, lauf=0;
 function zeige(name){
   lauf++;beschaeftigt=false;$('meldung').hidden=true;
+  document.activeElement?.blur();                           // sonst löst Enter noch den Knopf der alten Seite aus
   for(const s of document.querySelectorAll('.seite'))s.hidden=s.id!==name;
   seite=name;scrollTo(0,0)}
 function gehe(name){                                       // vorwärts, damit die Zurück-Taste funktioniert
@@ -140,9 +154,10 @@ function erklaerung(p){
 $('tastatur').innerHTML=['qwertzuiopü<','asdfghjklöä','yxcvbnm>'].map(r=>'<div>'+[...r].map(c=>
   c==='>'?'<button class="taste ok" data-t="ok">OK</button>':c==='<'?`<button class="taste loeschen" data-t="weg" aria-label="Löschen">${svg('loeschen')}</button>`:
   `<button class="taste" data-t="${c}">${gross(c)}</button>`).join('')+'</div>').join('');
-$('tastatur').addEventListener('pointerdown',e=>{const t=e.target.closest('.taste');if(t&&e.button===0){e.preventDefault();taste(t.dataset.t)}});
+$('tastatur').addEventListener('pointerdown',e=>{const t=e.target.closest('.taste');if(t&&e.button===0){e.preventDefault();fuehl(10);taste(t.dataset.t)}});
 $('tastatur').addEventListener('mousedown',e=>e.preventDefault());           // Fokus nicht wegnehmen
 $('tastatur').addEventListener('click',e=>{const t=e.target.closest('.taste');if(t&&e.detail===0)taste(t.dataset.t)}); // Bedienhilfen
+tickLabels();
 /* Alphabet über der Tastatur: mögliche Anfangsbuchstaben. Die Tastatur selbst richtet sich nach der aktuellen Stelle. */
 $('abc').innerHTML=[...ALPHABET.slice(0,26)].map(c=>`<span>${gross(c)}</span>`).join('');
 function tasten(){
@@ -176,13 +191,13 @@ function melde(text,dauer=2600){const m=$('meldung');m.innerHTML=text;m.hidden=f
 const wackeln=el=>ruhig||el.animate([0,-8,8,-6,6,0].map(x=>({transform:`translateX(${x}px)`})),340);
 async function raten(){
   const{p,wort}=spiel,aktiv=$('brett').querySelector('.aktiv');
-  if(wort.length<5){ton('nein');wackeln(aktiv);return melde('Das Wort braucht 5 Buchstaben')}
+  if(wort.length<5){ton('nein');fuehl([25,60,25]);wackeln(aktiv);return melde('Das Wort braucht 5 Buchstaben')}
   const grund=p.pruefen(wort);
-  if(grund){ton('nein');wackeln(aktiv);
+  if(grund){ton('nein');fuehl([25,60,25]);wackeln(aktiv);
     return melde(grund==='unbekannt'?'Dieses Wort kenne ich nicht':grund==='davor'?`Das Wort muss nach ${gross(p.obenWort)} kommen`:`Das Wort muss vor ${gross(p.untenWort)} kommen`)}
   const l=lauf;beschaeftigt=true;
   const folge=p.raten(wort);sichern();if(p.fertig)abschliessen();
-  const f=[...aktiv.children];if(folge!=='treffer')ton(folge);
+  const f=[...aktiv.children];if(folge!=='treffer')ton(folge);else fuehl([15,90,15,90,15,90,40]);
   if(folge==='treffer'){
     for(const[i,x]of f.entries()){ton('treffer',i);if(!ruhig)x.animate([{transform:'none'},{transform:'translateY(-22%) scale(1.06)'},{transform:'none'}],360);
       x.style.background='linear-gradient(135deg,#22d3ee,#3ddc84)';x.style.color='#0b1230';await warte(110)}
